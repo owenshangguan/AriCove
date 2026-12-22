@@ -1,0 +1,73 @@
+// Flutter 3.38 声明式插件接入：不再 apply from flutter.gradle。
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withReader('UTF-8') { reader ->
+        localProperties.load(reader)
+    }
+}
+
+def flutterVersionCode = localProperties.getProperty('flutter.versionCode')
+if (flutterVersionCode == null) {
+    flutterVersionCode = '1'
+}
+
+def flutterVersionName = localProperties.getProperty('flutter.versionName')
+if (flutterVersionName == null) {
+    flutterVersionName = '1.0'
+}
+
+android {
+    namespace 'com.workbuddy.local_music_player'
+    compileSdk flutter.compileSdkVersion
+    ndkVersion flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    sourceSets {
+        main.java.srcDirs += 'src/main/kotlin'
+    }
+
+    defaultConfig {
+        applicationId "com.workbuddy.local_music_player"
+        // Flutter 3.38 基线 minSdk=24；同时满足 mpv_audio_kit 的 Android 7.0+ 要求。
+        minSdkVersion flutter.minSdkVersion
+        targetSdkVersion flutter.targetSdkVersion
+        versionCode flutterVersionCode.toInteger()
+        versionName flutterVersionName
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.debug
+
+            // ── 按安装包类型自动归档：规则位 ──
+            // 规格第十四节：平台专属模块只进对应平台的安装包，用不到的代码与资源不进包。
+            // 本阶段只留注释（不改变构建行为），实装时按下面顺序做：
+            //   1) minifyEnabled true + shrinkResources true（裁掉无用代码与资源）；
+            //   2) 用 App Bundle 或 splits.abi 拆分 ABI（每个包只带自己架构的 so）；
+            //   3) 平台专属原生模块（桌面悬浮窗 / 屏幕钉住 / 精确闹钟 / EQ 引擎）
+            //      放在 android/app/src/main 下，只在本端编译，不上移到共享 Dart 层；
+            //   4) 桌面专用资源不要打进手机包（pubspec assets 用 platform 字段声明）。
+            // 模块归属与各端落点登记见：lib/核心层/常量/构建与体积约定.dart
+            // （PlatformArchiveRules.moduleOwners / androidNotes）。
+        }
+    }
+}
+
+flutter {
+    source '../..'
+}

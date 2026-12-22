@@ -1,0 +1,15 @@
+// Flutter 3.38 声明式插件 DSL：插件版本在 settings.gradle 的 plugins 块统一声明，
+// 仓库也统一由 flutter-plugin-loader 在 settings 层注入（FAIL_ON_PROJECT_REPOS，
+// 项目级 allprojects.repositories 会导致构建失败），这里不再声明任何仓库。
+
+rootProject.buildDir = '../build'
+subprojects {
+    project.buildDir = "${rootProject.buildDir}/${project.name}"
+}
+subprojects {
+    project.evaluationDependsOn(':app')
+}
+
+tasks.register("clean", Delete) {
+    delete rootProject.buildDir
+}

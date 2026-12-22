@@ -1,0 +1,37 @@
+pluginManagement {
+    def flutterSdkPath = {
+        def properties = new Properties()
+        file("local.properties").withInputStream { properties.load(it) }
+        def flutterSdkPath = properties.getProperty("flutter.sdk")
+        assert flutterSdkPath != null, "flutter.sdk not set in local.properties"
+        return flutterSdkPath
+    }()
+
+    includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
+
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+plugins {
+    id "dev.flutter.flutter-plugin-loader" version "1.0.0"
+    id "com.android.application" version "9.3.1" apply false
+    id "org.jetbrains.kotlin.android" version "2.4.20" apply false
+}
+
+// 依赖解析仓库（settings 级）：腾讯云镜像优先加速，google/mavenCentral 兜底。
+// 注意：仓库不允许再在 build.gradle 的 allprojects 里声明（Flutter 3.38 的
+// FAIL_ON_PROJECT_REPOS 会拒绝项目级仓库），也不允许用全局 ~/.gradle/init.gradle
+// 注入（同样触发冲突，本机全局脚本已移除）。
+dependencyResolutionManagement {
+    repositories {
+        maven { url 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/' }
+        google()
+        mavenCentral()
+    }
+}
+
+include ":app"

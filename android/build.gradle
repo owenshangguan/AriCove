@@ -1,0 +1,35 @@
+// Flutter 3.38 声明式插件 DSL：插件版本在 settings.gradle 的 plugins 块统一声明，
+// 仓库也统一由 flutter-plugin-loader 在 settings 层注入（FAIL_ON_PROJECT_REPOS，
+// 项目级 allprojects.repositories 会导致构建失败），这里不再声明任何仓库。
+
+rootProject.layout.buildDirectory.set(new File(rootDir, '../build'))
+subprojects {
+    project.layout.buildDirectory.set(rootProject.layout.buildDirectory.dir(project.name))
+}
+subprojects {
+    project.evaluationDependsOn(':app')
+}
+
+// 部分第三方插件（如 audiotags）仍把 compileSdk 固定为 31，而它们依赖的 androidx
+// 组件要求 compileSdk >= 34，AGP 9 的 AAR 元数据检查会直接判失败。此处在其工程
+// 评估完成后统一提升 compileSdk，避免修改 pub 缓存里的插件源码。
+subprojects { sub ->
+    if (sub.name == 'app') {
+        return
+    }
+    def applyCompileSdk = {
+        def androidExt = sub.extensions.findByName('android')
+        if (androidExt != null) {
+            androidExt.compileSdk = 36
+        }
+    }
+    if (sub.state.executed) {
+        applyCompileSdk()
+    } else {
+        sub.afterEvaluate { applyCompileSdk() }
+    }
+}
+
+tasks.register("clean", Delete) {
+    delete(rootProject.layout.buildDirectory)
+}

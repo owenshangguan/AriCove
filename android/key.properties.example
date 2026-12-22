@@ -1,0 +1,5 @@
+# 复制成 key.properties 并填真值（四行都要）。key.properties 与 *.jks 不要提交。
+storeFile=aricove-release.jks
+storePassword=换成你的库密码
+keyAlias=aricove
+keyPassword=换成你的别名密码

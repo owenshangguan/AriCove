@@ -1,0 +1,124 @@
+// Flutter 3.38 声明式插件接入：不再 apply from flutter.gradle。
+plugins {
+    id "com.android.application"
+    id "kotlin-android"
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withReader('UTF-8') { reader ->
+        localProperties.load(reader)
+    }
+}
+
+def flutterVersionCode = localProperties.getProperty('flutter.versionCode')
+if (flutterVersionCode == null) {
+    flutterVersionCode = '1'
+}
+
+def flutterVersionName = localProperties.getProperty('flutter.versionName')
+if (flutterVersionName == null) {
+    flutterVersionName = '1.0'
+}
+
+// ── 正式 release 签名（1.0.6）──
+// 背景：1.0.5 及之前的 release 包用的是 Android 调试证书（signingConfigs.debug），
+// 只能自己装、不能上架，换机器还装不回去。
+//
+// 现在的规则：android/key.properties 存在 → 用它里面的正式钥匙；
+// 不存在 → 安静回退到调试签名（不拦构建），但构建脚本会打印一行提醒。
+// key.properties 格式（四行，storeFile 相对 android/app/）：
+//   storeFile=aricove-release.jks
+//   storePassword=******
+//   keyAlias=aricove
+//   keyPassword=******
+def keystorePropertiesFile = rootProject.file('key.properties')
+def hasReleaseKey = keystorePropertiesFile.exists()
+def keystoreProperties = new Properties()
+if (hasReleaseKey) {
+    keystorePropertiesFile.withReader('UTF-8') { reader ->
+        keystoreProperties.load(reader)
+    }
+}
+if (!hasReleaseKey) {
+    println '[aricove] 未找到 android/key.properties，release 包继续使用调试签名。'
+}
+
+android {
+    namespace 'com.workbuddy.local_music_player'
+    compileSdk flutter.compileSdkVersion
+    ndkVersion flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    sourceSets {
+        main.java.srcDirs += 'src/main/kotlin'
+    }
+
+    defaultConfig {
+        applicationId "com.workbuddy.local_music_player"
+        // Flutter 3.38 基线 minSdk=24；同时满足 mpv_audio_kit 的 Android 7.0+ 要求。
+        minSdkVersion flutter.minSdkVersion
+        targetSdkVersion flutter.targetSdkVersion
+        // versionCode 必须单调递增，否则覆盖安装会被系统判成降级（INSTALL_FAILED_VERSION_DOWNGRADE）。
+        // 历史：1.0.5 是以 2075（= 2000 + build 75）发出去的，算法保持不变，
+        // 1.0.6+build 76 → 2076，可以与旧版直接覆盖升级。
+        versionCode 2000 + flutterVersionCode.toInteger()
+        versionName flutterVersionName
+    }
+
+    // 精简包开关：工程根目录存在 arm64only.flag 时，只打包 arm64-v8a 一套原生库。
+    // 没有这个文件时行为完全不变，通用包仍旧三套 ABI 全带。
+    // 背景：--target-platform 只管 Dart AOT 产物（libapp.so），插件 AAR 里预编译的
+    // audiotags / dartjni 仍会按全 ABI 打进来，ndk.abiFilters 裁不掉，
+    // 必须用 packaging.jniLibs.excludes 把别的架构目录整目录排掉。
+    if (rootProject.file("arm64only.flag").exists()) {
+        packaging {
+            jniLibs {
+                excludes += ["lib/armeabi-v7a/**", "lib/x86/**", "lib/x86_64/**"]
+            }
+        }
+    }
+
+    signingConfigs {
+        // 只有真的提供了钥匙才建这个配置，否则 Gradle 会因为 storeFile 为空报错。
+        if (hasReleaseKey) {
+            release {
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+                storeFile file(keystoreProperties['storeFile'])
+                storePassword keystoreProperties['storePassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
+
+            // ── 按安装包类型自动归档：规则位 ──
+            // 规格第十四节：平台专属模块只进对应平台的安装包，用不到的代码与资源不进包。
+            // 本阶段只留注释（不改变构建行为），实装时按下面顺序做：
+            //   1) minifyEnabled true + shrinkResources true（裁掉无用代码与资源）；
+            //   2) 用 App Bundle 或 splits.abi 拆分 ABI（每个包只带自己架构的 so）；
+            //   3) 平台专属原生模块（桌面悬浮窗 / 屏幕钉住 / 精确闹钟 / EQ 引擎）
+            //      放在 android/app/src/main 下，只在本端编译，不上移到共享 Dart 层；
+            //   4) 桌面专用资源不要打进手机包（pubspec assets 用 platform 字段声明）。
+            // 模块归属与各端落点登记见：lib/核心层/常量/构建与体积约定.dart
+            // （PlatformArchiveRules.moduleOwners / androidNotes）。
+        }
+    }
+}
+
+flutter {
+    source '../..'
+}
