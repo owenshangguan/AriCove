@@ -1,0 +1,18 @@
+AriCove 随包 LGPL 组件的源码获取地址（LGPL-3.0 第 4 条 d 项）
+
+libmpv（libmpv-r27，对应 mpv v0.42.0+r27）
+  二进制发布：https://github.com/ales-drnz/mpv_audio_kit/releases/tag/libmpv-r27
+  构建脚本：https://github.com/ales-drnz/mpv_audio_kit （libmpv-scripts 目录）
+  上游 mpv 源码：https://github.com/mpv-player/mpv （tag v0.42.0）
+  本项目未修改 libmpv 源码；若日后修改，須在此提供修改后的源码。
+
+FFmpeg（随 libmpv-r27 一同构建，--enable-version3，未启用 --enable-gpl）
+  上游源码：https://ffmpeg.org/download.html 或 https://github.com/FFmpeg/FFmpeg
+  本项目未修改 FFmpeg 源码。
+
+其他随包 LGPL/宽松组件（libplacebo、libsmb2、libxml2、bzip2、xz、zlib、openssl、speexdsp、
+llvm-runtimes、mozilla-ca）的许可文本与版权声明，见 06_许可与第三方声明/licenses/。
+
+许可证全文位置
+  随包：06_许可与第三方声明/licenses/ 与 licenses.zip
+  应用内：设置 → 本机与关于 → 开源许可

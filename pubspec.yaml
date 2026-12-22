@@ -1,0 +1,116 @@
+name: local_music_player
+description: 本地音乐播放器（第一阶段：空壳框架 · 最终修正版）。仅接入用户合法拥有的本地音频与用户自行导入的已授权音源（JSON/YAML/TOML 静态配置源、受控沙箱 JS 源），不内置、不分发任何曲库与音源。。仅接入用户合法拥有的本地音频与用户自行导入的已授权音源（JSON/YAML/TOML 静态配置源、受控沙箱 JS 源），不内置、不分发任何曲库与音源。
+publish_to: 'none'
+version: 1.0.6+76
+environment:
+  sdk: ">=3.10.0 <4.0.0"
+
+# 依赖纪律（见规格文档第十五节 + lib/核心层/常量/构建与体积约定.dart）：
+# 1. 仅使用宽松协议（MIT / BSD / Apache-2.0）依赖；禁止 GPL / AGPL / CC-NC。
+# 2. 每新增一个依赖，先核对 LICENSE，并在根目录 THIRD_PARTY_NOTICES.md 登记。
+# 3. 按需引入：不为远期功能提前引入 DSP / 软解码 / JS 引擎等重库。
+#    本阶段（空壳）刻意**没有**引入 yaml、toml、ffi、JS 引擎、DSP 库。
+# 4. 平台隔离：平台专属实现走抽象接口 + 平台分支，资源按平台声明，
+#    不把桌面资源打进手机包（详见 构建与体积约定.dart）。
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # 播放内核（v0.13.0 起：libmpv 后端，包 BSD-3；libmpv/FFmpeg 为 LGPL 动态链接，
+  # 不静态捆绑 GPL 编码器；署名见 THIRD_PARTY_NOTICES.md 与"关于"页）
+  mpv_audio_kit: 0.8.1
+  # 后台 / 锁屏 / 通知栏控制（MIT）
+  audio_service: ^0.18.15
+  # 音频会话（MIT；audio_service 同作者）：耳机拔出 becomingNoisy 监听等
+  audio_session: ^0.1.21
+  # 状态管理（MIT）
+  flutter_riverpod: ^2.5.1
+  # 可注入时钟（MIT，Dart 官方团队）：番茄钟计时差值用 clock.now()，测试可控
+  clock: ^1.1.1
+  # 路由（BSD-3）
+  go_router: ^14.2.0
+  # 本地数据库（MIT）
+  sqflite: ^2.3.0
+  # 歌词渲染 LRC/QRC/YRC 翻译逐词（MIT）
+  flutter_lyric: ^4.1.0
+  # v0.13.0：libmpv 音频内核已启用（见上）。
+  # 音頻标签读写 ID3/FLAC/MP4（MIT，flutter_rust_bridge Rust 原生）。
+  # 上批因沙箱 crates.io 拉取超时暂摘，第十一批恢复（用户点名要流派/年份分组可用）。
+  audiotags: ^1.3.11
+  # TODO(模块7/模块8 下批启用)：解码自检测试音合成（wav）与录音机（record）。
+  # record_android 1.5.x 与本版 AGP/Flutter 不兼容导致构建失败，录音机实装时随
+  # Flutter 3.27 升级一并引入（Apache-2.0）。
+  # record: ^5.1.2
+  # wav: ^1.0.0
+  # 运行时权限申请（MIT）：真机扫描本地音频需要读存储/音频权限
+  permission_handler: ^11.3.1
+  # 应用目录定位（BSD-3）：设置/日志/进度记忆等本地文件落盘
+  path_provider: ^2.1.4
+  lpinyin: ^2.0.3
+  # v0.18.0：SMB/NAS 只读浏览（Apache-2.0，纯 Dart；本地补丁版支持自定义端口）
+  smb_connect: ^0.0.9
+  # v0.18.0：Subsonic token 鉴权需要 MD5（BSD-3，Dart 官方）
+  crypto: ^3.0.3
+  # v1.0.5: 封面取色量化（Apache-2.0，Material 3 官方配色库）
+  material_color_utilities: ^0.13.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  # 可注入时钟的 fake 时间（BSD-3，clock 同族）：番茄钟/闹钟计时测试
+  fake_async: ^1.3.1
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+
+  # v0.9.7（用户要求）：内置四款开源/免费商用字体（其中"字体圈欣意冠黑体"
+  # 因作者要求仅从字体圈渠道分发、禁止第三方传播字体文件，不打包，
+  # 在字体管理页提供说明卡引导用户自行导入）。
+  assets:
+    # v0.9.7：解码格式自检样本（每个 0.6 秒静音级正弦，合计约 87KB）。
+    # 启动后在后台静默逐个试播，用来判断这台设备真正能解哪些格式。
+    - assets/audio_probe/
+    - assets/fonts/SmileySans-LICENSE.txt
+    - assets/fonts/ZCOOLWenYiTi-LICENSE.txt
+    - assets/fonts/NotoSansSC-LICENSE.txt
+    # v0.11.0（用户提供）：两张内置背景图（一张竖版、一张横版）。
+    # 作为"出厂自带的默认背景"放进来：不占用户的 8 个自定义位置、不可删除。
+    - assets/backgrounds/
+    # v0.13.0：卷积混响内置 IR（自研合成脉冲，royalty-free；支持用户自导入）。
+    - assets/ir/
+    # v0.13.0：AutoEq 耳机校正曲线（MIT，jaakkopasanen/AutoEq；只取参数 EQ 文本）。
+    - assets/autoeq/
+    # v0.14.0：多语言表（9 门语言，JSON；缺键回退英语）。
+    - assets/i18n/
+    - assets/branding/
+    # v0.16.9+32 许可合规版：libmpv / FFmpeg 等许可全文（设置 → 开源许可 显示）。
+    - assets/licenses/
+    - assets/sandbox/
+
+  fonts:
+    - family: 得意黑
+      fonts:
+        - asset: assets/fonts/SmileySans.ttf
+    - family: 站酷文艺体
+      fonts:
+        - asset: assets/fonts/ZCOOLWenYiTi.ttf
+    - family: Noto Sans SC
+      fonts:
+        - asset: assets/fonts/NotoSansSC-Regular.otf
+
+# ── libmpv 离线构建（v0.13.0） ──
+# mpv_audio_kit 的构建钩子默认从 GitHub Releases 拉 libmpv（沙箱直连不通）。
+# 这里指向本地预下载的官方 release 二进制（libmpv-r27，SHA 与发布一致，
+# 仅 Android 三架构 + 宿主测试用 linux x64），见 native_libmpv/ 目录。
+hooks:
+  user_defines:
+    mpv_audio_kit:
+      libmpv: native_libmpv
+
+dependency_overrides:
+  # v0.18.0：本地补丁版 smb_connect（仅改成可指定端口），见 third_party/smb_connect/NOTICE-修改说明.md
+  smb_connect:
+    path: third_party/smb_connect
